@@ -20,7 +20,7 @@ function matchesFilter(entry: ParsedEntry, filter: ResultFilter): boolean {
 
 function StatusBadge({ entry }: { entry: ParsedEntry }) {
   return <span className={'status-badge ' + (entry.valid ? 'status-valid' : 'status-invalid')}>
-    <span className="status-dot" />{entry.valid ? 'Valid' : 'Invalid'}
+    <span className="status-dot" />{entry.valid ? 'Format valid' : 'Invalid format'}
   </span>
 }
 
@@ -54,10 +54,11 @@ function downloadCsv(entries: ParsedEntry[]) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function ResultsView({ result, filter, onFilter }: {
+export function ResultsView({ result, filter, onFilter, needsRecheck }: {
   result: ParseResult
   filter: ResultFilter
   onFilter: (filter: ResultFilter) => void
+  needsRecheck: boolean
 }) {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
@@ -103,11 +104,11 @@ export function ResultsView({ result, filter, onFilter }: {
     <div className="results-heading">
       <div><h2 id="results-title">Validation results</h2><p>Review a row for its character breakdown and notes.</p></div>
       <div className="result-actions">
-        <button type="button" className="button secondary" disabled={!result.summary.total}
+        <button type="button" className="button secondary" disabled={needsRecheck || !result.summary.total}
           onClick={() => downloadCsv(result.entries)}><Icon name="download" />Export CSV</button>
-        <button type="button" className="button secondary" disabled={!result.summary.valid}
+        <button type="button" className="button secondary" disabled={needsRecheck || !result.summary.valid}
           onClick={() => void copy(true)}><Icon name="copy" />Copy valid</button>
-        <button type="button" className="button secondary" disabled={!result.summary.invalid}
+        <button type="button" className="button secondary" disabled={needsRecheck || !result.summary.invalid}
           onClick={() => void copy(false)}><Icon name="copy" />Copy invalid</button>
       </div>
     </div>
@@ -120,7 +121,8 @@ export function ResultsView({ result, filter, onFilter }: {
       </div>
       <div className="filter-pills" aria-label="Filter results">
         {filters.map((item) => <button type="button" key={item} aria-pressed={filter === item}
-          className={filter === item ? 'pill active' : 'pill'} onClick={() => onFilter(item)}>{item}</button>)}
+          className={filter === item ? 'pill active' : 'pill'} onClick={() => onFilter(item)}>
+          {item === 'Valid' ? 'Format valid' : item === 'Invalid' ? 'Invalid format' : item}</button>)}
       </div>
     </div>
     <p className="showing-count" aria-live="polite">{matching.length === 0 ? 'Showing 0' :
@@ -132,7 +134,7 @@ export function ResultsView({ result, filter, onFilter }: {
           <colgroup><col style={{ width: '5%' }} /><col style={{ width: '23%' }} /><col style={{ width: '9%' }} />
             <col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '12%' }} />
             <col style={{ width: '7%' }} /><col style={{ width: '13%' }} /><col style={{ width: '12%' }} /></colgroup>
-          <thead><tr>{['Row #', 'Code', 'Status', 'Entity type', 'Listing', 'State', 'Year', 'Company type', 'Issues / notes']
+          <thead><tr>{['Row #', 'Code', 'Status', 'Entity type', 'Listing (per CIN)', 'State', 'Year', 'Company type', 'Issues / notes']
             .map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>
           <tbody>{visible.map((entry) => {
             const fields = displayFields(entry)
@@ -155,7 +157,7 @@ export function ResultsView({ result, filter, onFilter }: {
             <span className="identifier-code">{entry.normalized}</span>
           </button>
           <dl className="mobile-fields">
-            {[['Entity type', fields.entity], ['Listing', fields.listing], ['State', fields.state],
+            {[['Entity type', fields.entity], ['Listing (per CIN)', fields.listing], ['State', fields.state],
               ['Year', fields.year], ['Company type', fields.companyType]].map(([label, value]) =>
               <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>

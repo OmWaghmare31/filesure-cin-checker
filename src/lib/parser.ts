@@ -35,6 +35,20 @@ function detectType(value: string): IdentifierType {
   return 'unknown'
 }
 
+function pasteHint(value: string): string {
+  if ((value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))) {
+    return 'Remove the surrounding quotes and paste the identifier alone.'
+  }
+  if (value.endsWith(',') && value.indexOf(',') === value.length - 1) {
+    return 'Remove the trailing comma and paste the identifier alone.'
+  }
+  if (value.includes('\t') || value.includes(',')) {
+    return 'For a multi-column paste, copy only the CIN/LLPIN column, with one identifier per line.'
+  }
+  return 'Enter one complete CIN or LLPIN per line.'
+}
+
 /**
  * Parse one line. Positions refer to the original line, in Unicode code points.
  * A caller can supply the current year to make results independent of the clock.
@@ -53,6 +67,27 @@ export function parseSingleEntry(
   const type = detectType(normalized)
   const errors: CheckerIssue[] = []
   const warnings: CheckerIssue[] = []
+  let characterErrors = 0
+  let omittedCharacters = 0
+  let firstOmitted = 0
+  let lastOmitted = 0
+  function addCharacterError(error: CheckerIssue) {
+    characterErrors++
+    if (characterErrors <= 5) errors.push(error)
+    else {
+      if (!omittedCharacters) firstOmitted = error.startPosition
+      lastOmitted = error.endPosition
+      omittedCharacters++
+    }
+  }
+  function finishCharacterErrors() {
+    if (omittedCharacters) {
+      errors.push(issue(firstOmitted, lastOmitted, 'Additional characters', 'Allowed identifier characters',
+        omittedCharacters + ' additional invalid characters',
+        omittedCharacters + ' more invalid characters were omitted from the individual diagnostics.',
+        'Check the source and replace or remove the remaining invalid characters.'))
+    }
+  }
   const entry: ParsedEntry = {
     lineNumber, original, normalized, type, valid: false, errors, warnings,
   }
@@ -82,14 +117,15 @@ export function parseSingleEntry(
     errors.push(issue(position(0), position(Math.max(0, chars.length - 1)), 'Identifier type',
       'CIN: 21 characters, or LLPIN: AAA-1234', normalized || '(empty)',
       'The line could not be recognised as a single CIN or LLPIN.',
-      'Enter one complete CIN or LLPIN per line.'))
+      pasteHint(normalized)))
     chars.forEach((char, index) => {
       if (!/^[A-Z0-9-]$/.test(char)) {
-        errors.push(issue(position(index), position(index), 'Character', 'ASCII identifier character',
+        addCharacterError(issue(position(index), position(index), 'Character', 'ASCII identifier character',
           char, 'This character is not allowed in an identifier.',
           'Remove the separator or replace the character using the original document.'))
       }
     })
+    finishCharacterErrors()
     return entry
   }
 
@@ -121,7 +157,7 @@ export function parseSingleEntry(
       const char = aligned[index]
       if (!accepts(char)) {
         const pos = originalPosition(index)
-        errors.push(issue(pos, pos, field, expected, char,
+        addCharacterError(issue(pos, pos, field, expected, char,
           `The ${field} contains an unexpected character.`,
           `Check the source and replace this character with ${expected}.`))
       }
@@ -188,6 +224,7 @@ export function parseSingleEntry(
       entry.details = details
     }
   }
+  finishCharacterErrors()
   errors.sort((a, b) => a.startPosition - b.startPosition)
   entry.valid = errors.length === 0
   return entry
@@ -197,9 +234,16 @@ export function parseBulkInput(input: string, options: ParseOptions = {}): Parse
   const lines = splitLines(input)
   const entries: ParsedEntry[] = []
   const firstLine = new Map<string, number>()
-  const summary = { total: 0, valid: 0, invalid: 0, companies: 0, llps: 0, duplicates: 0, skipped: 0 }
+  const summary = { total: 0, valid: 0, invalid: 0, companies: 0, llps: 0, duplicates: 0, skipped: 0, headersSkipped: 0 }
+  const first = uppercaseAscii(lines[0].trim())
+  const skipHeader = ['CIN', 'LLPIN', 'CIN/LLPIN'].includes(first) &&
+    lines.slice(1).some((line) => line.trim() !== '')
   const fixedOptions = { ...options, currentYear: options.currentYear ?? new Date().getFullYear() }
   lines.forEach((line, index) => {
+    if (index === 0 && skipHeader) {
+      summary.headersSkipped++
+      return
+    }
     if (line.trim() === '') {
       summary.skipped++
       return
@@ -260,6 +304,13 @@ export function describeAnatomy(entry: ParsedEntry): AnatomySegment[] {
   const missingHyphen = entry.type === 'LLPIN' &&
     entry.errors.some((error) => error.field === 'Separator' && error.message.includes('missing'))
   if (missingHyphen) chars.splice(3, 0, '∅')
+  const invalidPositions = new Set<number>()
+  for (const error of entry.errors) {
+    if (error.field === 'Identifier type' || error.field === 'Additional characters' ||
+        (missingHyphen && error.field === 'Separator')) continue
+    const end = Math.min(error.endPosition, leading + Array.from(entry.normalized).length)
+    for (let pos = Math.max(leading + 1, error.startPosition); pos <= end; pos++) invalidPositions.add(pos)
+  }
   const expectedEnd = ranges[ranges.length - 1][2]
   if (chars.length > expectedEnd) ranges.push(['Extra', expectedEnd, chars.length])
   return ranges.map(([label, start, end]) => ({
@@ -270,8 +321,7 @@ export function describeAnatomy(entry: ParsedEntry): AnatomySegment[] {
       const value = chars[index] ?? '∅'
       return {
         value, position,
-        invalid: value === '∅' || entry.errors.some((error) =>
-          error.field !== 'Identifier type' && position >= error.startPosition && position <= error.endPosition),
+        invalid: value === '∅' || invalidPositions.has(position),
       }
     }),
   }))

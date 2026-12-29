@@ -11,7 +11,8 @@ import type { ParseResult } from './types/checker'
 
 export default function App() {
   const [input, setInput] = useState('')
-  const [checkedInput, setCheckedInput] = useState('')
+  const [needsRecheck, setNeedsRecheck] = useState(false)
+  const [confirmSample, setConfirmSample] = useState(false)
   const [result, setResult] = useState<ParseResult | null>(null)
   const [filter, setFilter] = useState<ResultFilter>('All')
   const [message, setMessage] = useState('')
@@ -20,10 +21,12 @@ export default function App() {
   const lineCount = useMemo(() => countInputLines(input), [input])
 
   function updateInput(value: string) {
+    if (result && value !== input) setNeedsRecheck(true)
     setInput(value)
+    setConfirmSample(false)
     if (countNonBlankLines(value) === 0) {
       setResult(null)
-      setCheckedInput('')
+      setNeedsRecheck(false)
       setFilter('All')
     }
     setMessage('')
@@ -32,13 +35,14 @@ export default function App() {
   function check() {
     if (!count) {
       setResult(null)
-      setCheckedInput('')
+      setNeedsRecheck(false)
       setFilter('All')
       setMessage('Enter at least one CIN or LLPIN to check.')
       return
     }
     setResult(parseBulkInput(input))
-    setCheckedInput(input)
+    setNeedsRecheck(false)
+    setConfirmSample(false)
     setFilter('All')
     setMessage('')
     setRevision((previous) => previous + 1)
@@ -46,10 +50,16 @@ export default function App() {
 
   function clear() {
     setInput('')
-    setCheckedInput('')
+    setNeedsRecheck(false)
+    setConfirmSample(false)
     setResult(null)
     setFilter('All')
     setMessage('')
+  }
+
+  function loadSample() {
+    updateInput(sampleBulkInput)
+    setMessage('Sample identifiers loaded. Select Check codes to review them.')
   }
 
   return <>
@@ -63,17 +73,19 @@ export default function App() {
       <div className="workspace-grid">
         <InputCard value={input} count={count} lineCount={lineCount} message={message}
           onChange={updateInput} onCheck={check}
-          onSample={() => { setInput(sampleBulkInput); setMessage('Sample identifiers loaded. Select Check codes to review them.') }}
+          confirmSample={confirmSample} onReplace={loadSample}
+          onCancel={() => setConfirmSample(false)}
+          onSample={() => { if (input.length) setConfirmSample(true); else loadSample() }}
           onClear={clear} />
         <FormatGuide />
       </div>
       {result && <div className="results-area">
         <div className="results-section-heading"><div><div className="eyebrow"><span className="eyebrow-line" />Check summary</div>
           <h2>Results overview</h2></div>
-          {input !== checkedInput && <span className="stale-note" role="status">Input changed. Check codes again to refresh.</span>}
+          {needsRecheck && <span className="stale-note" role="status">Input changed — recheck to update results</span>}
         </div>
         <SummaryFilters summary={result.summary} filter={filter} onFilter={setFilter} />
-        <ResultsView key={revision} result={result} filter={filter} onFilter={setFilter} />
+        <ResultsView key={revision} result={result} filter={filter} onFilter={setFilter} needsRecheck={needsRecheck} />
       </div>}
       <footer className="page-footer"><Icon name="file" /><span>FileSure · Offline format checker</span></footer>
     </main>

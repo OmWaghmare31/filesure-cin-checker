@@ -1,5 +1,6 @@
 import type { CheckerIssue, ParsedEntry } from '../types/checker'
 import { AnatomyStrip } from './AnatomyStrip'
+import { stateCodeNotes } from '../data/stateCodes'
 
 function IssueList({ issues, warning = false }: { issues: CheckerIssue[]; warning?: boolean }) {
   if (!issues.length) return null
@@ -15,9 +16,13 @@ function IssueList({ issues, warning = false }: { issues: CheckerIssue[]; warnin
 }
 
 export function EntryDetails({ entry }: { entry: ParsedEntry }) {
+  const stateNote = entry.details?.entityType === 'Company' &&
+    Object.prototype.hasOwnProperty.call(stateCodeNotes, entry.details.stateCode)
+    ? stateCodeNotes[entry.details.stateCode] : undefined
   return <div className="entry-details">
     <h4>Identifier breakdown</h4>
     <AnatomyStrip entry={entry} />
+    {stateNote && <p className="state-note">State/ROC note · {stateNote}</p>}
     {entry.duplicateOf !== undefined && <p className="duplicate-note">
       Duplicate of row {entry.duplicateOf}.
     </p>}

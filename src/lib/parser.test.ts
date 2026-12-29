@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseBulkInput, parseSingleEntry } from './parser'
+import { describeAnatomy, parseBulkInput, parseSingleEntry } from './parser'
 import { exportCsv } from './exportCsv'
 import { sampleBulkInput, sampleIdentifiers } from './sampleData'
 
@@ -124,6 +124,15 @@ describe('LLPIN validation', () => {
       expect.objectContaining({ field: 'Separator', startPosition: 4, endPosition: 4, expected: '-' }),
     ]))
   })
+
+  it('highlights only the missing hyphen, not the first digit', () => {
+    const segments = describeAnatomy(parseSingleEntry('  AAA1234'))
+    expect(segments.find((segment) => segment.label === 'Hyphen')?.characters).toEqual([
+      { value: '∅', position: 6, invalid: true },
+    ])
+    expect(segments.find((segment) => segment.label === 'Digits')?.characters.map((char) => char.invalid))
+      .toEqual([false, false, false, false])
+  })
 })
 
 describe('bulk input', () => {
@@ -132,11 +141,39 @@ describe('bulk input', () => {
     expect(result.entries.map((entry) => entry.lineNumber)).toEqual([2, 4, 5, 6])
     expect(result.entries.map((entry) => entry.duplicateOf)).toEqual([undefined, undefined, 2, 4])
     expect(result.summary).toEqual({
-      total: 4, valid: 4, invalid: 0, companies: 2, llps: 2, duplicates: 2, skipped: 2,
+      total: 4, valid: 4, invalid: 0, companies: 2, llps: 2, duplicates: 2, skipped: 2, headersSkipped: 0,
     })
     expect(result.entries[0].normalized).toBe(listed)
     expect(result.entries[0].warnings.map((warning) => warning.field)).toContain('Case')
     expect(result.entries[0].warnings.map((warning) => warning.field)).toContain('Whitespace')
+  })
+
+  it.each(['CIN', 'llpin', 'Cin/LlPiN'])('skips a first-line %s header only when data follows', (header) => {
+    const result = parseBulkInput(header + '\r\n\r\nAAA-1234')
+    expect(result.entries.map((entry) => entry.lineNumber)).toEqual([3])
+    expect(result.summary).toMatchObject({ total: 1, valid: 1, invalid: 0, skipped: 1, headersSkipped: 1 })
+    expect(parseBulkInput(header).summary).toMatchObject({ total: 1, invalid: 1, headersSkipped: 0 })
+  })
+
+  it('caps individual invalid-character diagnostics and reports the omitted count', () => {
+    const result = parseSingleEntry('😀'.repeat(12))
+    expect(result.errors.filter((error) => error.field === 'Character')).toHaveLength(5)
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: 'Additional characters', startPosition: 6, endPosition: 12,
+        actual: '7 additional invalid characters' }),
+    ]))
+    expect(result.valid).toBe(false)
+  })
+
+  it.each([
+    ['"AAA-1234"', 'surrounding quotes'],
+    ['AAA-1234,', 'trailing comma'],
+    ['AAA-1234\tOther', 'copy only the CIN/LLPIN column'],
+    ['AAA-1234,BBB-1234', 'copy only the CIN/LLPIN column'],
+  ])('gives a strict paste hint for %s', (input, hint) => {
+    const result = parseSingleEntry(input)
+    expect(result.valid).toBe(false)
+    expect(result.errors[0].fix).toContain(hint)
   })
 
   it.each([

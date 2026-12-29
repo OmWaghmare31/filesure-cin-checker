@@ -131,6 +131,10 @@ h2 { font-size: 20px; font-weight: 700; letter-spacing: -.035em; color: var(--in
 .results-section-heading { margin-bottom: 15px; }
 .results-section-heading h2 { font-size: 25px; margin-top: 5px; }
 .stale-note, .duplicate-note { color: #865716; background: #fff4dc; border-radius: 7px; padding: 6px 10px; font-size: 12px; }
+.stale-note { border: 1px solid #e1bd78; font-size: 14px; font-weight: 600; padding: 9px 13px; }
+.sample-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid #e1bd78; border-radius: 9px; background: #fff7e8; color: #755019; font-size: 13px; font-weight: 600; }
+.summary-metadata { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: -8px 0 16px; font-size: 13px; color: var(--muted); }
+.state-note { margin: 10px 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .summary-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
 .metric {
   text-align: left; padding: 14px 16px; background: #fff; border: 1px solid var(--border);

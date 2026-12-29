@@ -5,13 +5,16 @@ interface InputCardProps {
   count: number
   lineCount: number
   message: string
+  confirmSample: boolean
   onChange: (value: string) => void
   onCheck: () => void
   onSample: () => void
+  onReplace: () => void
+  onCancel: () => void
   onClear: () => void
 }
 
-export function InputCard({ value, count, lineCount, message, onChange, onCheck, onSample, onClear }: InputCardProps) {
+export function InputCard({ value, count, lineCount, message, confirmSample, onChange, onCheck, onSample, onReplace, onCancel, onClear }: InputCardProps) {
   return <section className="surface input-card" aria-labelledby="input-title">
     <div className="card-heading">
       <span className="section-icon"><Icon name="file" /></span>
@@ -32,5 +35,10 @@ export function InputCard({ value, count, lineCount, message, onChange, onCheck,
       <button className="button secondary" type="button" onClick={onSample}><Icon name="layers" />Load sample</button>
       <button className="button text-button" type="button" disabled={value.length === 0} onClick={onClear}>Clear</button>
     </div>
+    {confirmSample && <div className="sample-confirm" role="group" aria-label="Confirm sample replacement">
+      <span>Replace current text?</span>
+      <button className="button secondary" type="button" onClick={onReplace}>Replace</button>
+      <button className="button text-button" type="button" onClick={onCancel}>Cancel</button>
+    </div>}
   </section>
 }

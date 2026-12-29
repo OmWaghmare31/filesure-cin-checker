@@ -58,6 +58,7 @@ export interface SummaryCounts {
   llps: number
   duplicates: number
   skipped: number
+  headersSkipped: number
 }
 
 export interface ParseResult {
