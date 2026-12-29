@@ -194,7 +194,7 @@ export function parseSingleEntry(
 }
 
 export function parseBulkInput(input: string, options: ParseOptions = {}): ParseResult {
-  const lines = input.split(/\r\n|\r|\n/)
+  const lines = splitLines(input)
   const entries: ParsedEntry[] = []
   const firstLine = new Map<string, number>()
   const summary = { total: 0, valid: 0, invalid: 0, companies: 0, llps: 0, duplicates: 0, skipped: 0 }
@@ -223,4 +223,52 @@ export function parseBulkInput(input: string, options: ParseOptions = {}): Parse
     }
   })
   return { entries, summary }
+}
+
+function splitLines(input: string): string[] {
+  return input.split(/\r\n|\r|\n/)
+}
+
+export function countNonBlankLines(input: string): number {
+  return splitLines(input).filter((line) => line.trim() !== '').length
+}
+
+export interface AnatomyCharacter {
+  value: string
+  position: number
+  invalid: boolean
+}
+
+export interface AnatomySegment {
+  label: string
+  characters: AnatomyCharacter[]
+}
+
+/** Describe the same positions used by validation for the detail view. */
+export function describeAnatomy(entry: ParsedEntry): AnatomySegment[] {
+  const chars = Array.from(entry.normalized)
+  const leading = Array.from(entry.original).length - Array.from(entry.original.trimStart()).length
+  const ranges: Array<[string, number, number]> = entry.type === 'CIN'
+    ? [['Listing', 0, 1], ['NIC', 1, 6], ['State', 6, 8], ['Year', 8, 12], ['Type', 12, 15], ['Reg. no.', 15, 21]]
+    : entry.type === 'LLPIN'
+      ? [['Letters', 0, 3], ['Hyphen', 3, 4], ['Digits', 4, 8]]
+      : [['Input', 0, chars.length]]
+  const missingHyphen = entry.type === 'LLPIN' &&
+    entry.errors.some((error) => error.field === 'Separator' && error.message.includes('missing'))
+  if (missingHyphen) chars.splice(3, 0, '∅')
+  const expectedEnd = ranges[ranges.length - 1][2]
+  if (chars.length > expectedEnd) ranges.push(['Extra', expectedEnd, chars.length])
+  return ranges.map(([label, start, end]) => ({
+    label,
+    characters: Array.from({ length: end - start }, (_, offset) => {
+      const index = start + offset
+      const position = leading + index + 1 - (missingHyphen && index > 3 ? 1 : 0)
+      const value = chars[index] ?? '∅'
+      return {
+        value, position,
+        invalid: value === '∅' || entry.errors.some((error) =>
+          error.field !== 'Identifier type' && position >= error.startPosition && position <= error.endPosition),
+      }
+    }),
+  }))
 }

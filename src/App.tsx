@@ -1,0 +1,67 @@
+import { useMemo, useState } from 'react'
+import { Header } from './components/Header'
+import { InputCard } from './components/InputCard'
+import { FormatGuide } from './components/FormatGuide'
+import { SummaryFilters, type ResultFilter } from './components/SummaryFilters'
+import { ResultsView } from './components/ResultsView'
+import { Icon } from './components/Icon'
+import { countNonBlankLines, parseBulkInput } from './lib/parser'
+import { sampleBulkInput } from './lib/sampleData'
+import type { ParseResult } from './types/checker'
+
+export default function App() {
+  const [input, setInput] = useState('')
+  const [checkedInput, setCheckedInput] = useState('')
+  const [result, setResult] = useState<ParseResult | null>(null)
+  const [filter, setFilter] = useState<ResultFilter>('All')
+  const [message, setMessage] = useState('')
+  const [revision, setRevision] = useState(0)
+  const count = useMemo(() => countNonBlankLines(input), [input])
+
+  function check() {
+    if (!count) {
+      setMessage('Enter at least one CIN or LLPIN to check.')
+      return
+    }
+    setResult(parseBulkInput(input))
+    setCheckedInput(input)
+    setFilter('All')
+    setMessage('')
+    setRevision((previous) => previous + 1)
+  }
+
+  function clear() {
+    setInput('')
+    setCheckedInput('')
+    setResult(null)
+    setFilter('All')
+    setMessage('')
+  }
+
+  return <>
+    <Header />
+    <main className="page-shell">
+      <div className="page-intro">
+        <div className="eyebrow"><span className="eyebrow-line" />Corporate identifiers</div>
+        <h1>Bulk identifier checker</h1>
+        <p>Check the format of Indian CINs and LLPINs, one line at a time.</p>
+      </div>
+      <div className="workspace-grid">
+        <InputCard value={input} count={count} message={message}
+          onChange={(value) => { setInput(value); setMessage('') }} onCheck={check}
+          onSample={() => { setInput(sampleBulkInput); setMessage('Sample identifiers loaded. Select Check codes to review them.') }}
+          onClear={clear} />
+        <FormatGuide />
+      </div>
+      {result && <div className="results-area">
+        <div className="results-section-heading"><div><div className="eyebrow"><span className="eyebrow-line" />Check summary</div>
+          <h2>Results overview</h2></div>
+          {input !== checkedInput && <span className="stale-note" role="status">Input changed. Check codes again to refresh.</span>}
+        </div>
+        <SummaryFilters summary={result.summary} filter={filter} onFilter={setFilter} />
+        <ResultsView key={revision} result={result} filter={filter} onFilter={setFilter} />
+      </div>}
+      <footer className="page-footer"><Icon name="file" /><span>FileSure · Offline format checker</span></footer>
+    </main>
+  </>
+}
