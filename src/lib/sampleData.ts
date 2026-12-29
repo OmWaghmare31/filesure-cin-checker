@@ -1,0 +1,11 @@
+export const sampleIdentifiers = [
+  'L17110MH1973PLC019786',
+  'U74900DL2015PTC282029',
+  'AAA-1234',
+  'AAB-0001',
+  'aaa-1234',
+  'AAA1234',
+  'U74900ZZ2099PTC282029',
+  'U749O0DL2015PTC282029',
+  'AAA-12I4',
+] as const
