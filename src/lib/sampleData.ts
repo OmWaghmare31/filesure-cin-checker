@@ -1,11 +1,32 @@
+// Format examples for demonstrations. Apart from the published CIN example,
+// values are illustrative and do not establish registration or active status.
 export const sampleIdentifiers = [
   'L17110MH1973PLC019786',
   'U74900DL2015PTC282029',
+  'U62010KA2021OPC123456',
+  'U85100TN2018NPL045678',
+  'U21000OR1998PLC012345',
+  'U01110TS2016PTC098765',
   'AAA-1234',
   'AAB-0001',
+  '  L17110MH1973PLC019786  ',
   'aaa-1234',
+  '  u74900dl2015ptc282029 ',
   'AAA1234',
-  'U74900ZZ2099PTC282029',
+  'U74900ZZ9999PTC282029',
+  'X74900DL1849PTC282029',
   'U749O0DL2015PTC282029',
+  'U74900DL2015PTCI82029',
   'AAA-12I4',
+  'AA-1234',
+  'AAAA-1234',
+  'AAA-12345',
+  'AAA-123',
+  'U74900DL2015PTC282029,AAA-1234',
+  'accounts@example.com',
+  'ABCDE1234F',
+  'not a company identifier',
+  'AAA-12😀4',
 ] as const
+
+export const sampleBulkInput = sampleIdentifiers.join('\n')
