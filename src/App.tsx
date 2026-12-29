@@ -5,7 +5,7 @@ import { FormatGuide } from './components/FormatGuide'
 import { SummaryFilters, type ResultFilter } from './components/SummaryFilters'
 import { ResultsView } from './components/ResultsView'
 import { Icon } from './components/Icon'
-import { countNonBlankLines, parseBulkInput } from './lib/parser'
+import { countInputLines, countNonBlankLines, parseBulkInput } from './lib/parser'
 import { sampleBulkInput } from './lib/sampleData'
 import type { ParseResult } from './types/checker'
 
@@ -17,9 +17,23 @@ export default function App() {
   const [message, setMessage] = useState('')
   const [revision, setRevision] = useState(0)
   const count = useMemo(() => countNonBlankLines(input), [input])
+  const lineCount = useMemo(() => countInputLines(input), [input])
+
+  function updateInput(value: string) {
+    setInput(value)
+    if (countNonBlankLines(value) === 0) {
+      setResult(null)
+      setCheckedInput('')
+      setFilter('All')
+    }
+    setMessage('')
+  }
 
   function check() {
     if (!count) {
+      setResult(null)
+      setCheckedInput('')
+      setFilter('All')
       setMessage('Enter at least one CIN or LLPIN to check.')
       return
     }
@@ -47,8 +61,8 @@ export default function App() {
         <p>Check the format of Indian CINs and LLPINs, one line at a time.</p>
       </div>
       <div className="workspace-grid">
-        <InputCard value={input} count={count} message={message}
-          onChange={(value) => { setInput(value); setMessage('') }} onCheck={check}
+        <InputCard value={input} count={count} lineCount={lineCount} message={message}
+          onChange={updateInput} onCheck={check}
           onSample={() => { setInput(sampleBulkInput); setMessage('Sample identifiers loaded. Select Check codes to review them.') }}
           onClear={clear} />
         <FormatGuide />

@@ -3,6 +3,7 @@ import { Icon } from './Icon'
 interface InputCardProps {
   value: string
   count: number
+  lineCount: number
   message: string
   onChange: (value: string) => void
   onCheck: () => void
@@ -10,7 +11,7 @@ interface InputCardProps {
   onClear: () => void
 }
 
-export function InputCard({ value, count, message, onChange, onCheck, onSample, onClear }: InputCardProps) {
+export function InputCard({ value, count, lineCount, message, onChange, onCheck, onSample, onClear }: InputCardProps) {
   return <section className="surface input-card" aria-labelledby="input-title">
     <div className="card-heading">
       <span className="section-icon"><Icon name="file" /></span>
@@ -23,10 +24,13 @@ export function InputCard({ value, count, message, onChange, onCheck, onSample, 
     <div className="input-meta"><span id="input-count">{count.toLocaleString('en-IN')} non-blank {count === 1 ? 'line' : 'lines'}</span>
       <span>One identifier per line</span></div>
     <div id="input-message" className="input-message" role="status">{message}</div>
+    {lineCount > 5000 && <p className="large-input-note" role="status">
+      This input has over 5,000 lines. All non-blank lines will be checked; results appear 50 at a time.
+    </p>}
     <div className="input-actions">
       <button className="button primary" type="button" onClick={onCheck}><Icon name="check" />Check codes</button>
       <button className="button secondary" type="button" onClick={onSample}><Icon name="layers" />Load sample</button>
-      <button className="button text-button" type="button" onClick={onClear}>Clear</button>
+      <button className="button text-button" type="button" disabled={value.length === 0} onClick={onClear}>Clear</button>
     </div>
   </section>
 }

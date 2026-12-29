@@ -233,6 +233,10 @@ export function countNonBlankLines(input: string): number {
   return splitLines(input).filter((line) => line.trim() !== '').length
 }
 
+export function countInputLines(input: string): number {
+  return input.length === 0 ? 0 : splitLines(input).length
+}
+
 export interface AnatomyCharacter {
   value: string
   position: number

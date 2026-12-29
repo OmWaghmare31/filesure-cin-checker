@@ -5,6 +5,8 @@ import { EntryDetails } from './EntryDetails'
 import { Icon } from './Icon'
 import { filters, type ResultFilter } from './SummaryFilters'
 
+const PAGE_SIZE = 50
+
 function matchesFilter(entry: ParsedEntry, filter: ResultFilter): boolean {
   switch (filter) {
     case 'All': return true
@@ -58,17 +60,23 @@ export function ResultsView({ result, filter, onFilter }: {
   onFilter: (filter: ResultFilter) => void
 }) {
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set())
   const [feedback, setFeedback] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  useEffect(() => { setPage(0) }, [filter])
 
-  const visible = useMemo(() => {
+  const matching = useMemo(() => {
     const query = search.trim().toLowerCase()
     return result.entries.filter((entry) => matchesFilter(entry, filter) &&
       (!query || [entry.normalized, entry.type, String(entry.lineNumber),
         ...Object.values(entry.details ?? {})].join(' ').toLowerCase().includes(query)))
   }, [result, filter, search])
+  const pageCount = Math.ceil(matching.length / PAGE_SIZE)
+  const currentPage = Math.min(page, Math.max(0, pageCount - 1))
+  const firstRow = currentPage * PAGE_SIZE
+  const visible = matching.slice(firstRow, firstRow + PAGE_SIZE)
 
   function toggle(line: number) {
     setExpanded((previous) => {
@@ -108,14 +116,16 @@ export function ResultsView({ result, filter, onFilter }: {
       <div className="search-box"><Icon name="search" />
         <label className="sr-only" htmlFor="result-search">Search results</label>
         <input id="result-search" type="search" placeholder="Search code, state or type" value={search}
-          onChange={(event) => setSearch(event.target.value)} />
+          onChange={(event) => { setSearch(event.target.value); setPage(0) }} />
       </div>
       <div className="filter-pills" aria-label="Filter results">
         {filters.map((item) => <button type="button" key={item} aria-pressed={filter === item}
           className={filter === item ? 'pill active' : 'pill'} onClick={() => onFilter(item)}>{item}</button>)}
       </div>
     </div>
-    <p className="showing-count" aria-live="polite">Showing {visible.length.toLocaleString('en-IN')} of {result.summary.total.toLocaleString('en-IN')} rows</p>
+    <p className="showing-count" aria-live="polite">{matching.length === 0 ? 'Showing 0' :
+      'Showing ' + (firstRow + 1).toLocaleString('en-IN') + '–' + (firstRow + visible.length).toLocaleString('en-IN')
+    } of {matching.length.toLocaleString('en-IN')} matching rows</p>
     {visible.length === 0 ? <div className="no-results">No rows match this search or filter.</div> : <>
       <div className="desktop-results">
         <table>
@@ -156,6 +166,13 @@ export function ResultsView({ result, filter, onFilter }: {
         </article>
       })}</div>
     </>}
+    {pageCount > 1 && <nav className="pagination" aria-label="Results pages">
+      <button type="button" className="button secondary" disabled={currentPage === 0}
+        onClick={() => setPage(currentPage - 1)}>Previous</button>
+      <span>Page {currentPage + 1} of {pageCount.toLocaleString('en-IN')}</span>
+      <button type="button" className="button secondary" disabled={currentPage + 1 >= pageCount}
+        onClick={() => setPage(currentPage + 1)}>Next</button>
+    </nav>}
   </section>
 }
 

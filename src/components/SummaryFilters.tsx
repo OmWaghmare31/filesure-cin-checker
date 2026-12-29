@@ -20,6 +20,7 @@ export function SummaryFilters({ summary, filter, onFilter }: {
   return <section className="summary-strip" aria-label="Result summary">
     {metrics.map((metric) => <button type="button" key={metric.label}
       className={'metric metric-' + metric.tone + (filter === metric.filter ? ' metric-selected' : '')}
+      aria-label={metric.label + ' ' + metric.count.toLocaleString('en-IN')}
       aria-pressed={filter === metric.filter} onClick={() => onFilter(metric.filter)}>
       <span className="metric-label">{metric.label}</span>
       <strong>{metric.count.toLocaleString('en-IN')}</strong>
